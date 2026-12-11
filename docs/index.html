@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>tx trxk — Offline Android Budget &amp; Receipt Tracker</title>
+  <style>
+    :root {
+      --bg-primary: #08090E;
+      --bg-surface: #10121B;
+      --bg-elevated: #171A26;
+      --dot-color: rgba(255, 255, 255, 0.06);
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --text-primary: #F4F5F8;
+      --text-secondary: #D1CCC2;
+      --accent-primary: #C8A2FF;
+      --accent-secondary: #A78BFA;
+      --accent-tint: rgba(200, 162, 255, 0.12);
+      --btn-primary-text: #08090E;
+      --header-bg: rgba(8, 9, 14, 0.72);
+    }
+
+    [data-theme="light"] {
+      --bg-primary: #FAF8F5;
+      --bg-surface: #FFFFFF;
+      --bg-elevated: #F2EFE9;
+      --dot-color: rgba(18, 19, 23, 0.07);
+      --border-subtle: rgba(18, 19, 23, 0.09);
+      --text-primary: #121317;
+      --text-secondary: #57534E;
+      --accent-primary: #7C3AED;
+      --accent-secondary: #9333EA;
+      --accent-tint: rgba(124, 58, 237, 0.10);
+      --btn-primary-text: #FFFFFF;
+      --header-bg: rgba(250, 248, 245, 0.78);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      min-height: 100vh;
+      background-color: var(--bg-primary);
+      background-image: radial-gradient(var(--dot-color) 1px, transparent 1px);
+      background-size: 24px 24px;
+      color: var(--text-primary);
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    #particle-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      background: var(--header-bg);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .header-inner {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      color: var(--text-primary);
+    }
+
+    .brand-mark {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 16px;
+      color: var(--accent-primary);
+    }
+
+    .brand-name {
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: -0.02em;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--accent-tint);
+      border: 1px solid var(--border-subtle);
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .pulse-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent-primary);
+      animation: pulse 2s infinite ease-in-out;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    nav a {
+      text-decoration: none;
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 500;
+      transition: color 0.15s ease;
+    }
+
+    nav a:hover {
+      color: var(--text-primary);
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ctrl-btn {
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-subtle);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+    }
+
+    .ctrl-btn:hover,
+    .ctrl-btn.active {
+      border-color: var(--accent-primary);
+      color: var(--accent-primary);
+      background: var(--accent-tint);
+    }
+
+    main {
+      position: relative;
+      z-index: 1;
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 72px 24px 80px;
+    }
+
+    .hero {
+      max-width: 700px;
+      margin-bottom: 64px;
+    }
+
+    .hero h1 {
+      font-size: clamp(2.4rem, 5vw, 3.8rem);
+      font-weight: 700;
+      letter-spacing: -0.04em;
+      line-height: 1.08;
+      margin-bottom: 18px;
+      color: var(--text-primary);
+    }
+
+    .hero p {
+      font-size: 17px;
+      color: var(--text-secondary);
+      max-width: 580px;
+      margin-bottom: 28px;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .pill-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 22px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 600;
+      text-decoration: none;
+      transition: transform 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    .pill-btn:hover {
+      transform: translateY(-1px);
+    }
+
+    .pill-primary {
+      background: var(--accent-primary);
+      color: var(--btn-primary-text);
+    }
+
+    .pill-secondary {
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .pill-secondary:hover {
+      border-color: var(--accent-primary);
+    }
+
+    .section-title {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--accent-primary);
+      margin-bottom: 14px;
+    }
+
+    /* Split-Pane Workspace */
+    .workspace {
+      display: grid;
+      grid-template-columns: 35% 65%;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      overflow: hidden;
+      margin-bottom: 56px;
+    }
+
+    .workspace-list {
+      border-right: 1px solid var(--border-subtle);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .ws-item {
+      text-align: left;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 12px;
+      padding: 12px 14px;
+      cursor: pointer;
+      color: var(--text-secondary);
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .ws-item:hover {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+    }
+
+    .ws-item.active {
+      background: var(--accent-tint);
+      border-color: var(--accent-primary);
+      color: var(--text-primary);
+    }
+
+    .ws-item-title {
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 2px;
+    }
+
+    .ws-item-sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .workspace-detail {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .ws-tabs {
+      display: flex;
+      gap: 6px;
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--border-subtle);
+      background: var(--bg-elevated);
+    }
+
+    .ws-tab {
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+
+    .ws-tab.active {
+      background: var(--bg-surface);
+      border-color: var(--border-subtle);
+      color: var(--accent-primary);
+    }
+
+    .ws-body {
+      padding: 22px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ws-body h3 {
+      font-size: 18px;
+      margin-bottom: 8px;
+      color: var(--text-primary);
+    }
+
+    .ws-body p {
+      font-size: 14px;
+      color: var(--text-secondary);
+      margin-bottom: 16px;
+    }
+
+    .code-box {
+      background: var(--bg-primary);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px;
+      color: var(--text-primary);
+      white-space: pre-wrap;
+      overflow-x: auto;
+    }
+
+    /* Bento Grid */
+    .bento-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-bottom: 56px;
+    }
+
+    .bento-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 20px;
+      transition: border-color 0.2s ease, transform 0.2s ease;
+    }
+
+    .bento-card:hover {
+      border-color: var(--accent-primary);
+      transform: translateY(-2px);
+    }
+
+    .bento-card h3 {
+      font-size: 15px;
+      margin-bottom: 8px;
+      color: var(--text-primary);
+    }
+
+    .bento-card p {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-bottom: 14px;
+    }
+
+    .tag-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .tag {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+    }
+
+    .copy-btn {
+      width: 100%;
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .copy-btn:hover {
+      border-color: var(--accent-primary);
+      color: var(--accent-primary);
+    }
+
+    footer {
+      position: relative;
+      z-index: 1;
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 24px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    footer a {
+      color: var(--accent-primary);
+      text-decoration: none;
+    }
+
+    @media (max-width: 860px) {
+      nav { display: none; }
+      .workspace { grid-template-columns: 1fr; }
+      .workspace-list { border-right: none; border-bottom: 1px solid var(--border-subtle); }
+      .bento-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="particle-canvas"></canvas>
+
+  <header>
+    <div class="header-inner">
+      <a class="brand-group" href="#">
+        <div class="brand-mark">T</div>
+        <span class="brand-name">tx trxk</span>
+        <span class="status-pill"><span class="pulse-dot"></span>v0.3.0</span>
+      </a>
+      <nav>
+        <a href="#workspace">Workspace</a>
+        <a href="#features">Highlights</a>
+        <a href="https://github.com/mshfqdev/tx-trxk">GitHub</a>
+      </nav>
+      <div class="controls">
+        <button id="zerog-btn" class="ctrl-btn" type="button">Zero-G</button>
+        <button id="theme-btn" class="ctrl-btn" type="button">Light</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <h1>Weightless receipt tracking for groceries and dining.</h1>
+      <p>
+        tx trxk is an offline-first Android budget tracker powered by on-device ML Kit OCR. Scan multi-line supermarket receipts, classify items automatically, and inspect spending across days, weeks, months, and years.
+      </p>
+      <div class="hero-actions">
+        <a class="pill-btn pill-primary" href="https://github.com/mshfqdev/tx-trxk/releases/latest/download/tx-tc-app.apk">
+          Download tx-tc-app.apk
+        </a>
+        <a class="pill-btn pill-secondary" href="https://github.com/mshfqdev/tx-trxk/releases">
+          Browse Releases
+        </a>
+      </div>
+    </section>
+
+    <section id="workspace">
+      <div class="section-title">Interactive Workspace</div>
+      <div class="workspace">
+        <div class="workspace-list" id="ws-list">
+          <button class="ws-item active" data-key="ocr" type="button">
+            <div class="ws-item-title">On-Device Receipt OCR</div>
+            <div class="ws-item-sub">ML Kit + multi-line weight parser</div>
+          </button>
+          <button class="ws-item" data-key="insights" type="button">
+            <div class="ws-item-title">Insights &amp; Drill-Down</div>
+            <div class="ws-item-sub">Today, Week, Month, Year + sorting</div>
+          </button>
+          <button class="ws-item" data-key="storage" type="button">
+            <div class="ws-item-title">Local SQLite Engine</div>
+            <div class="ws-item-sub">100% offline, zero API keys</div>
+          </button>
+        </div>
+
+        <div class="workspace-detail">
+          <div class="ws-tabs">
+            <button class="ws-tab active" data-tab="preview" type="button">Preview</button>
+            <button class="ws-tab" data-tab="architecture" type="button">Architecture</button>
+            <button class="ws-tab" data-tab="source" type="button">Source</button>
+          </div>
+          <div class="ws-body" id="ws-body"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="section-title">System Highlights</div>
+      <div class="bento-grid">
+        <article class="bento-card">
+          <h3>8 Spending Categories</h3>
+          <p>Automatic keyword and merchant classification with instant manual overrides before saving.</p>
+          <div class="tag-row">
+            <span class="tag">Fresh Groceries</span>
+            <span class="tag">Vegetables</span>
+            <span class="tag">Fruits</span>
+            <span class="tag">Dry Pantry</span>
+            <span class="tag">Snacks</span>
+            <span class="tag">Beverages</span>
+            <span class="tag">Eating Out</span>
+          </div>
+        </article>
+
+        <article class="bento-card">
+          <h3>Native Android Stack</h3>
+          <p>Built with Jetpack Compose, Material 3, ML Kit Text Recognition, and WAL-mode SQLite.</p>
+          <div class="tag-row">
+            <span class="tag">Kotlin 2.3</span>
+            <span class="tag">Jetpack Compose</span>
+            <span class="tag">ML Kit OCR</span>
+            <span class="tag">SQLite WAL</span>
+          </div>
+        </article>
+
+        <article class="bento-card">
+          <h3>Quick ADB Install</h3>
+          <p>Copy the ADB command to sideload tx-tc-app.apk directly onto your Android phone.</p>
+          <button id="copy-adb" class="copy-btn" type="button">Copy adb install command</button>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span>tx trxk &middot; Open Source Android Budget Tracker</span>
+    <a href="https://github.com/mshfqdev/tx-trxk">github.com/mshfqdev/tx-trxk</a>
+  </footer>
+
+  <script>
+    // Theme toggle with localStorage persistence
+    const html = document.documentElement;
+    const themeBtn = document.getElementById("theme-btn");
+    const savedTheme = localStorage.getItem("tx-trxk-theme");
+    if (savedTheme === "light") {
+      html.setAttribute("data-theme", "light");
+      themeBtn.textContent = "Dark";
+    }
+    themeBtn.addEventListener("click", () => {
+      const isLight = html.getAttribute("data-theme") === "light";
+      if (isLight) {
+        html.removeAttribute("data-theme");
+        localStorage.setItem("tx-trxk-theme", "dark");
+        themeBtn.textContent = "Light";
+      } else {
+        html.setAttribute("data-theme", "light");
+        localStorage.setItem("tx-trxk-theme", "light");
+        themeBtn.textContent = "Dark";
+      }
+    });
+
+    // Split-Pane Workspace data
+    const workspaceData = {
+      ocr: {
+        preview: {
+          title: "Multi-Line Weight & Unit OCR",
+          desc: "Clusters bounding boxes by vertical proximity and pairs item names with unit-price lines automatically.",
+          code: "Input OCR:\n  onion\n  0.5xRM3/kg           RM1.50\n\nParsed Output:\n  Item:     Onion\n  Category: Vegetable Groceries\n  Total:    RM 1.50"
+        },
+        architecture: {
+          title: "Geometry-Aware Pipeline",
+          desc: "CameraX / TakePicture -> ML Kit TextRecognizer -> OcrTextLine row clustering -> ItemCategorizer -> ReceiptReviewSheet.",
+          code: "ReceiptOcrEngine.kt\n  -> ReceiptParser.parseFromGeometry()\n  -> ItemCategorizer.categorize()\n  -> SqliteBudgetRepository.saveReceipt()"
+        },
+        source: {
+          title: "Key Source Files",
+          desc: "100% pure Kotlin parser covered by JVM unit tests.",
+          code: "app/src/main/kotlin/com/antigravity/budget/ocr/\n  - ReceiptOcrEngine.kt\n  - ReceiptParser.kt\n  - ItemCategorizer.kt"
+        }
+      },
+      insights: {
+        preview: {
+          title: "Time Range & Category Drill-Down",
+          desc: "Switch between Today, This Week, This Month, and This Year, filter by Eating Out or Groceries subcategories, and sort popup items by Recent or Cost.",
+          code: "Filters:   [Today] [This Week] [This Month] [This Year]\nDropdown:  All Items / Eating Out / Groceries -> Subcategory\nPopup:     Sort by Recent | Cost Asc | Cost Desc"
+        },
+        architecture: {
+          title: "Reactive Aggregation",
+          desc: "SpendingAggregator computes cent-accurate totals in pure Kotlin and exposes StateFlow updates to Compose.",
+          code: "BudgetRepository.observeReceipts()\n  -> SpendingAggregator.summarizeInsights()\n  -> InsightsScreen.kt"
+        },
+        source: {
+          title: "Key Source Files",
+          desc: "Clean separation between domain aggregation and Compose UI.",
+          code: "app/src/main/kotlin/com/antigravity/budget/\n  - domain/SpendingAggregator.kt\n  - ui/screens/InsightsScreen.kt\n  - ui/screens/OverviewScreen.kt"
+        }
+      },
+      storage: {
+        preview: {
+          title: "Offline-First Local Persistence",
+          desc: "All receipts, line items, currency settings, and monthly budget caps stay private on your device.",
+          code: "Database:  antigravity_budget.db (SQLite WAL)\nTables:    receipts, line_items (ON DELETE CASCADE)\nNetwork:   None required (0 API keys)"
+        },
+        architecture: {
+          title: "Relational Schema",
+          desc: "Indexed by purchase timestamp, receipt ID, and category for instant search and monthly filtering.",
+          code: "receipts (id, merchant_name, purchased_at, image_path, notes)\nline_items (id, receipt_id, name, category, amount_cents, quantity)"
+        },
+        source: {
+          title: "Key Source Files",
+          desc: "Zero annotation-processor overhead with fast Gradle builds.",
+          code: "app/src/main/kotlin/com/antigravity/budget/data/\n  - BudgetDatabaseHelper.kt\n  - BudgetRepository.kt"
+        }
+      }
+    };
+
+    let activeKey = "ocr";
+    let activeTab = "preview";
+    const wsBody = document.getElementById("ws-body");
+
+    function renderWorkspace() {
+      const entry = workspaceData[activeKey][activeTab];
+      wsBody.innerHTML = `
+        <h3>${entry.title}</h3>
+        <p>${entry.desc}</p>
+        <div class="code-box">${entry.code}</div>
+      `;
+    }
+
+    document.querySelectorAll(".ws-item").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".ws-item").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        activeKey = btn.dataset.key;
+        renderWorkspace();
+      });
+    });
+
+    document.querySelectorAll(".ws-tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".ws-tab").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        activeTab = btn.dataset.tab;
+        renderWorkspace();
+      });
+    });
+    renderWorkspace();
+
+    // Copy ADB command
+    const copyBtn = document.getElementById("copy-adb");
+    copyBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText("adb install -r tx-tc-app.apk");
+        copyBtn.textContent = "Copied: adb install -r tx-tc-app.apk";
+        setTimeout(() => { copyBtn.textContent = "Copy adb install command"; }, 2200);
+      } catch {
+        copyBtn.textContent = "adb install -r tx-tc-app.apk";
+      }
+    });
+
+    // Zero-G Interactive Particle Canvas
+    const canvas = document.getElementById("particle-canvas");
+    const ctx = canvas.getContext("2d");
+    const zeroGBtn = document.getElementById("zerog-btn");
+    let zeroG = false;
+    const mouse = { x: -9999, y: -9999 };
+    const particles = [];
+
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    const shapes = ["circle", "ring", "triangle", "plus"];
+    for (let i = 0; i < 28; i++) {
+      particles.push({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        vx: (Math.random() - 0.5) * 0.35,
+        vy: (Math.random() - 0.5) * 0.35,
+        size: 4 + Math.random() * 6,
+        shape: shapes[i % shapes.length],
+        accent: i % 3 === 0 ? "#C8A2FF" : (i % 3 === 1 ? "#A78BFA" : "rgba(244,245,248,0.22)")
+      });
+    }
+
+    window.addEventListener("mousemove", (e) => {
+      mouse.x = e.clientX;
+      mouse.y = e.clientY;
+    });
+
+    zeroGBtn.addEventListener("click", () => {
+      zeroG = !zeroG;
+      zeroGBtn.classList.toggle("active", zeroG);
+    });
+
+    function animate() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const radius = zeroG ? 190 : 110;
+      const force = zeroG ? 1.8 : 0.6;
+
+      for (const p of particles) {
+        const dx = p.x - mouse.x;
+        const dy = p.y - mouse.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < radius && dist > 0.1) {
+          const push = ((radius - dist) / radius) * force;
+          p.vx += (dx / dist) * push * 0.25;
+          p.vy += (dy / dist) * push * 0.25;
+        }
+        p.vx *= 0.97;
+        p.vy *= 0.97;
+        p.x += p.vx + (zeroG ? Math.sin(Date.now() * 0.001 + p.size) * 0.2 : 0);
+        p.y += p.vy - (zeroG ? 0.18 : 0.04);
+
+        if (p.x < -20) p.x = canvas.width + 20;
+        if (p.x > canvas.width + 20) p.x = -20;
+        if (p.y < -20) p.y = canvas.height + 20;
+        if (p.y > canvas.height + 20) p.y = -20;
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.strokeStyle = p.accent;
+        ctx.fillStyle = p.accent;
+        ctx.globalAlpha = 0.45;
+        ctx.lineWidth = 1.2;
+
+        if (p.shape === "circle") {
+          ctx.beginPath();
+          ctx.arc(0, 0, p.size * 0.45, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (p.shape === "ring") {
+          ctx.beginPath();
+          ctx.arc(0, 0, p.size * 0.65, 0, Math.PI * 2);
+          ctx.stroke();
+        } else if (p.shape === "triangle") {
+          ctx.beginPath();
+          ctx.moveTo(0, -p.size * 0.6);
+          ctx.lineTo(p.size * 0.55, p.size * 0.5);
+          ctx.lineTo(-p.size * 0.55, p.size * 0.5);
+          ctx.closePath();
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.moveTo(-p.size * 0.5, 0);
+          ctx.lineTo(p.size * 0.5, 0);
+          ctx.moveTo(0, -p.size * 0.5);
+          ctx.lineTo(0, p.size * 0.5);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      requestAnimationFrame(animate);
+    }
+    animate();
+  </script>
+</body>
+</html>
